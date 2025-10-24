@@ -1,8 +1,7 @@
 library ieee;
 use ieee.std_logic_1164.all;
-library ieee;
-use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
+use ieee.math_real.all;
 
 entity elevator_ctrl is
     generic(num_of_floors : integer := 10);
@@ -24,55 +23,144 @@ architecture RTL of elevator_ctrl is
     subtype floor          is integer range 0 to num_of_floors - 1;
 
     signal state_reg, state_next       : elv_state_type;
-    signal requested_floor, curr_floor : floor; -- curr_floor will be used for the seven-segment
+    signal requested_floor, curr_floor : floor := 0; -- curr_floor will be used for the seven-segment
+    signal clk_enable              : std_logic := '1';
+    signal input_bn : std_logic_vector(integer(ceil(log2(real(num_of_floors)))) - 1 downto 0);
+    signal requests : std_logic_vector(num_of_floors - 1 downto 0);
+    
 
 begin
+    input_bn <= bn3 & bn2 & bn1 & bn0;
     --state register
-    state_set : process(clk, RESET_N) is
+    state_set : process(clk_enable, RESET_N) is
     begin
         if RESET_N = '1' then
             state_reg <= stop;
-        elsif rising_edge(clk) then
+        elsif rising_edge(clk_enable) then
             state_reg <= state_next;
         end if;
     end process state_set;
 
-    -- request handler
-    request_handler : process(bn0, bn1, bn2, bn3) is
-        variable new_req : integer range 0 to num_of_floors - 1;
+
+    -- request resolver
+    request_resolver : process(input_bn, state_reg) is
+        variable requests_var : std_logic_vector(num_of_floors - 1 downto 0);
+        variable min_dist      : integer := num_of_floors;
+        variable dist          : integer;
     begin
-        new_req := to_integer((0 => bn0, 1 => bn1, 2 => bn2, 3 => bn3)); -- decode requested floor
-
-        if (new_req > requested_floor and new_req < curr_floor) or (new_req < requested_floor and new_req > curr_floor) then
-            -- if the new request is between the curr_req and the curr_floor, set it as the curr_req.
-            requested_floor <= new_req;
-        end if;
-
-    end process request_handler;
-
-    timer : process(clk) is
-        variable counter : std_logic;
-    begin
-        if rising_edge(clk) then
-            if counter = '0' then
-                if state_reg = moving_up then
-                    curr_floor <= curr_floor + 1;
-                elsif state_reg = moving_down then
-                    curr_floor <= curr_floor - 1;
-                end if;
-                counter := not counter;
-            end if;
+        requests_var := requests;
+        if input_bn /= "0000" and input_bn'event then
+            requests_var(to_integer(unresolved_unsigned(input_bn)) - 1) := '1';
+            requests <= requests_var;
         end if;
         
 
+        if (input_bn /= "0000" and input_bn'event) or state_reg'event then
+            
+            if state_reg = moving_up then
+                if curr_floor < num_of_floors - 1 then
+                    for i in curr_floor + 1 to num_of_floors - 1 loop
+                        if requests_var(i) = '1' then
+                            requested_floor <= i;
+                            exit;
+                        end if;
+                    end loop;
+                end if;
+                
+            elsif state_reg = moving_down then
+                if curr_floor > 0 then
+                    for i in curr_floor - 1 downto 0 loop
+                        if requests_var(i) = '1' then
+                            requested_floor <= i;
+                            exit;
+                        end if;
+                    end loop;
+                end if;
+            else
+                for i in 0 to num_of_floors - 1 loop
+                    if requests_var(i) = '0' then
+                        next;
+                    end if;
+                    
+                    if curr_floor > i then
+                        dist := curr_floor - i;
+                    else
+                        dist := i - curr_floor;
+                    end if;
+                    
+                    if dist < min_dist then
+                        min_dist := dist;
+                        requested_floor <= i;
+                    end if;
+                    
+                    
+                end loop;
+                
+            end if;
+            
+        end if;
+    end process request_resolver;
+
+    timer : process(clk) is
+        variable counter : integer range 0 to 10;
+        
+    begin
+        if rising_edge(clk) then
+            if counter = 10 then
+                
+                clk_enable <= not clk_enable;
+                counter    := 0;
+            end if;
+            counter := counter + 1;
+            report "Current count = " & integer'image(counter) severity ERROR;
+            
+        end if;
+
     end process timer;
 
-    --output & next_state logic
-    unit_control : process(bn0, bn1, bn2, bn3) is
+    curr_floor_process : process (clk_enable) is
+    begin
+        if rising_edge(clk_enable) then
+            case state_reg is
+                when stop =>
+                    null;
+                when moving_up =>
+                    curr_floor <= curr_floor + 1;
+                when moving_down =>
+                    curr_floor <= curr_floor - 1;
+            end case;
+        end if;
+    end process curr_floor_process;
+    
+
+    -- output & next_state logic
+    unit_control : process(requested_floor, curr_floor) is
     begin
         mv_up     <= '0';
         mv_dn     <= '0';
         door_open <= '0';
+        case state_reg is
+            when stop =>
+                door_open <= '1';
+                if requested_floor > curr_floor then
+                    state_next <= moving_up;
+                elsif requested_floor < curr_floor then
+                    state_next <= moving_down;
+                else
+                    state_next <= stop;
+                end if;
+            when moving_up =>
+                mv_up <= '1';
+                if requested_floor = curr_floor then
+                    state_next <= stop;
+                end if;
+                
+            when moving_down =>
+                mv_dn <= '1';
+                if requested_floor = curr_floor then
+                    state_next <= stop;
+                end if;
+        end case;
 
     end process unit_control;
 
