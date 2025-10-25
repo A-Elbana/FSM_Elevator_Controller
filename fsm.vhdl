@@ -49,26 +49,33 @@ begin
     begin
         if RESET_N = '1' then
             state_reg <= stop;
-            requests  <= (others => '0');
         elsif rising_edge(clk_enable) then
             state_reg <= state_next;
         end if;
     end process state_set;
 
     -- request resolver
-    request_resolver : process(input_bn, state_reg) is
+    request_resolver : process(input_bn, state_reg, RESET_N) is
         variable requests_var : std_logic_vector(num_of_floors - 1 downto 0);
         variable min_dist     : integer range 0 to num_of_floors := num_of_floors;
         variable dist         : integer range 0 to num_of_floors;
         variable next_request : integer range 0 to num_of_floors - 1;
 
     begin
-        report "Current count = hello" severity ERROR;
+        if RESET_N'event then
+            if RESET_N = '1' then
+                requests_var    := (others => '0');
+                requests        <= requests_var;
+                requested_floor <= 0;
+            end if;
+
+        end if;
 
         requests_var := requests;
 
         if state_reg'event then
             requests_var(curr_floor) := '0';
+            requests                 <= requests_var;
         end if;
 
         if input_bn /= "0000" and input_bn'event then
@@ -99,23 +106,23 @@ begin
                 end if;
             else
                 next_request    := requested_floor;
+                min_dist := num_of_floors;
                 for i in 0 to num_of_floors - 1 loop
-                    if requests_var(i) = '0' then
-                        next;
-                    end if;
+                    if requests_var(i) = '1' then
+                        if curr_floor > i then
+                            dist := curr_floor - i;
+                        else
+                            dist := i - curr_floor;
+                        end if;
 
-                    if curr_floor > i then
-                        dist := curr_floor - i;
-                    else
-                        dist := i - curr_floor;
+                        if dist < min_dist then
+                            min_dist     := dist;
+                            next_request := i;
+                        end if;
                     end if;
-
-                    if dist < min_dist then
-                        min_dist     := dist;
-                        next_request := i;
-                    end if;
-
                 end loop;
+                
+                
                 requested_floor <= next_request;
             end if;
 
@@ -138,9 +145,11 @@ begin
 
     end process timer;
 
-    curr_floor_process : process(clk_enable) is
+    curr_floor_process : process(clk_enable, RESET_N) is
     begin
-        if rising_edge(clk_enable) then
+        if RESET_N = '1' then
+            curr_floor <= 0;
+        elsif rising_edge(clk_enable) then
             case state_reg is
                 when stop =>
                     null;
@@ -153,7 +162,7 @@ begin
     end process curr_floor_process;
 
     -- output & next_state logic
-    unit_control : process(requested_floor, curr_floor) is
+    unit_control : process(requested_floor, curr_floor, state_reg) is
     begin
         mv_up     <= '0';
         mv_dn     <= '0';
@@ -170,18 +179,19 @@ begin
                 end if;
             when moving_up =>
                 mv_up <= '1';
-                if requested_floor = curr_floor then
+                if requested_floor = curr_floor + 1 then
                     state_next <= stop;
                 end if;
 
             when moving_down =>
                 mv_dn <= '1';
-                if requested_floor = curr_floor then
+                if requested_floor = curr_floor - 1 then
                     state_next <= stop;
                 end if;
         end case;
 
     end process unit_control;
+
     curr_floor_vector <= std_logic_vector(to_unsigned(curr_floor, integer(ceil(log2(real(num_of_floors))))));
     BCD7Seg_inst : BCD7Seg
         port map(
