@@ -25,14 +25,14 @@ architecture Test of test_bench is
             HEX4          : out STD_LOGIC_VECTOR(6 downto 0)
         );
     end component fsm;
-    signal clk                    : std_logic := '0';
+    signal clk                    : std_logic := '1';
     signal confirm_input, RESET_N : std_logic;
     signal buttons                : std_logic_vector(3 downto 0);
 
     signal   mv_up, mv_dn, door_open : std_logic;
     signal   HEX                     : STD_LOGIC_VECTOR(6 downto 0);
     constant CLK_PERIOD              : time := 100 ps;
-
+    -- [DEBUG] CLK_PERIOD is only 100 ps to allow us to use the run 100 ps as one lock cycle in Modelsim.
 begin
 
     fsm_inst : component fsm
@@ -59,43 +59,47 @@ begin
 
     test : process is
     begin
-        RESET_N       <= '1';
-        confirm_input <= '0';
-        wait for CLK_PERIOD;
-        RESET_N       <= '0';
-        buttons       <= "0110";
-        confirm_input <= '1';
-        wait for CLK_PERIOD;
+        -- [Note]
+        -- We have a do file that compiles, simulates, adds necessary waves,
+        -- and runs the simulation for this testbench.
 
-        confirm_input <= '0';
-        buttons       <= "0100";
 
+        RESET_N       <= '0';           -- active-low reset
+        confirm_input <= '1';           -- set confirm high (default button state)
         wait for CLK_PERIOD;
-
-        confirm_input <= '1';
-
-        wait for CLK_PERIOD;
-        confirm_input <= '0';
-        buttons       <= "1000";
-        wait for CLK_PERIOD;
-
-        confirm_input <= '1';
-
-        wait for CLK_PERIOD;
-        confirm_input <= '0';
-        buttons       <= "0101";
+        RESET_N       <= '1';           -- release reset
+        buttons       <= "0110";        -- call the 6th floor
+        confirm_input <= '0';           -- confirm input
         wait for CLK_PERIOD;
         confirm_input <= '1';
-        wait for 15 * CLK_PERIOD;
-        confirm_input <= '0';
-        buttons       <= "0010";
+        buttons       <= "0100";        -- call the 4th floor
+        wait for CLK_PERIOD;
+        confirm_input <= '0';           -- confirm input
         wait for CLK_PERIOD;
         confirm_input <= '1';
-        wait for 4 * 15 * CLK_PERIOD;
-        confirm_input <= '0';
-        buttons       <= "0000";
+        buttons       <= "1000";        -- call the 8th floor
+        wait for CLK_PERIOD;
+        confirm_input <= '0';           -- confirm input
         wait for CLK_PERIOD;
         confirm_input <= '1';
+        buttons       <= "0101";        -- call the 5th floor
+        wait for CLK_PERIOD;
+        confirm_input <= '0';           -- confirm input
+        wait for 14 * CLK_PERIOD;       -- wait until the elevator reaches the 4th floor
+        confirm_input <= '1';
+        buttons       <= "0010";        -- call the 2nd floor (This should display the controller's ability to preserve direction while going up)
+        wait for CLK_PERIOD;
+        confirm_input <= '0';           -- confirm input
+        wait for 4 * CLK_PERIOD;
+        confirm_input <= '1';
+        buttons       <= "0000";        -- call the 0th floor
+        wait for CLK_PERIOD;
+        confirm_input <= '0';           -- confirm input
+        wait for 52 * CLK_PERIOD;       -- wait until the elevator reaches the 2nd floor
+        confirm_input <= '1';
+        buttons       <= "0100";        -- call the 4th floor (This should display the controller's ability to preserve direction while going down)
+        wait for CLK_PERIOD;
+        confirm_input <= '0';           -- confirm input
         wait;
     end process test;
 
