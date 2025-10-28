@@ -1,10 +1,6 @@
-/work
-/.library_mapping.xml
-/.project
-/*.mpf
-/*.mti
-/transcript
-/.settings
-/wlftafgx1y
-/wlftw446sj
-wlfttb0d35
+*
+!/.gitignore
+!/README.md
+!/LICENSE
+!.vhd
+!.vhdl
