@@ -30,16 +30,16 @@ architecture RTL of fsm is
         );
     end component BCD7Seg;
 
-    type     elv_state_type                          is (stop, moving_up, moving_down);
-    subtype  floor                                   is integer range 0 to num_of_floors - 1;
-    signal   state_reg, state_next                   : elv_state_type                               := stop;
-    signal   state_prev                              : elv_state_type                               := moving_up;
-    signal   requested_floor                         : floor                                        := 0; -- requested_floor will be used for the seven-segment
-    signal   curr_floor                              : floor                                        := 0; -- curr_floor will be used for the seven-segment
-    signal   clk_enable                              : std_logic                                    := '0';
-    signal   requests                                : std_logic_vector(num_of_floors - 1 downto 0) := (others => '0');
-    signal   request_floor_vector, curr_floor_vector : std_logic_vector(3 downto 0);
-    constant CLK_FREQ                                : integer                                      := 50e6;
+    type     elv_state_type                                     is (stop, moving_up, moving_down);
+    subtype  floor                                              is integer range 0 to num_of_floors - 1;
+    signal   state_reg, state_next                              : elv_state_type                               := stop;
+    signal   state_prev                                         : elv_state_type                               := moving_up;
+    signal   requested_floor                                    : floor                                        := 0; -- requested_floor will be used for the seven-segment
+    signal   curr_floor                                         : floor                                        := 0; -- curr_floor will be used for the seven-segment
+    signal   clk_enable                                         : std_logic                                    := '0';
+    signal   requests                                           : std_logic_vector(num_of_floors - 1 downto 0) := (others => '0');
+    signal   request_floor_vector, curr_floor_vector, sw_vector : std_logic_vector(3 downto 0);
+    constant CLK_FREQ                                           : integer                                      := 10;
 
 begin
 
@@ -180,7 +180,7 @@ begin
         end case;
 
     end process unit_control;
-
+    sw_vector            <= sw3 & sw2 & sw1 & sw0;
     curr_floor_vector    <= std_logic_vector(to_unsigned(curr_floor, integer(ceil(log2(real(num_of_floors))))));
     request_floor_vector <= std_logic_vector(to_unsigned(requested_floor, integer(ceil(log2(real(num_of_floors))))));
     BCD7Seg_inst : BCD7Seg
@@ -190,7 +190,7 @@ begin
         );
     BCD7Seg_inst_input : BCD7Seg
         port map(
-            a   => sw3 & sw2 & sw1 & sw0,
+            a   => sw_vector,
             HEX => HEX3                 -- [DEBUG] SSD to show the current input.
         );
     BCD7Seg_inst_requested : BCD7Seg
