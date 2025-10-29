@@ -13,5 +13,5 @@ sim:/elevator_ctrl_tb/fsm_inst/requested_floor \
 sim:/elevator_ctrl_tb/fsm_inst/curr_floor \
 sim:/elevator_ctrl_tb/fsm_inst/clk_enable \
 sim:/elevator_ctrl_tb/fsm_inst/requests
-run 50 ns
+run 15 ns
 wave zoom range 0ns 12ns
