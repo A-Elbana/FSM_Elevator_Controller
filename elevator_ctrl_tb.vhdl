@@ -2,11 +2,11 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
-entity test_bench is
+entity elevator_ctrl_tb is
     generic(num_of_floors : integer := 10);
-end test_bench;
+end elevator_ctrl_tb;
 
-architecture Test of test_bench is
+architecture Test of elevator_ctrl_tb is
     component fsm
         generic(num_of_floors : integer := 10);
         port(

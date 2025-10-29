@@ -3,6 +3,6 @@
 !/README.md
 !/LICENSE
 !.vhd
-!.vhdl
+!/*.vhdl
 !/*.do
 !/*.pdf
